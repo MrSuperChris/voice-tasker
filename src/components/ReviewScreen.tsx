@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
+import type { IssueAgent } from '../lib/github';
 
 export type DateOption = 'Today' | 'Tomorrow' | 'Someday';
-export type CaptureMode = 'TASK' | 'OBSIDIAN' | 'ASK';
+export type CaptureMode = 'TASK' | 'GITHUB' | 'OBSIDIAN' | 'ASK';
 
 export interface ReviewSubmitOptions {
     dateOption: DateOption;
     tag: string | null;
     mode: CaptureMode;
+    githubRepo?: string;
+    githubAgent?: IssueAgent;
 }
 
 interface ReviewScreenProps {
@@ -16,6 +19,7 @@ interface ReviewScreenProps {
     onDont: () => void;
     title?: string;
     autoFocus?: boolean;
+    defaultGithubRepo?: string;
 }
 
 const DATE_OPTIONS: { value: DateOption; label: string }[] = [
@@ -28,14 +32,41 @@ const TAGS = ['social', 'it', 'home', 'money', 'creative', 'organizing', 'work',
 
 const MODE_OPTIONS: { value: CaptureMode; label: string }[] = [
     { value: 'TASK', label: 'TASK' },
+    { value: 'GITHUB', label: 'BUILD' },
     { value: 'OBSIDIAN', label: 'OBSIDIAN' },
-    { value: 'ASK', label: 'ASK CLAUDE' },
+    { value: 'ASK', label: 'ASK' },
 ];
 
-export const ReviewScreen: React.FC<ReviewScreenProps> = ({ text, onTextChange, onDo, onDont, title = 'TRANSCRIPTION', autoFocus = false }) => {
+const QUICK_REPOS: { label: string; repo: string }[] = [
+    { label: 'FAMILY-TILES', repo: 'MrSuperChris/family-tiles' },
+    { label: 'MEANWHILE', repo: 'MrSuperChris/gearbox' },
+    { label: 'BRIDGE', repo: 'MrSuperChris/bridge' },
+    { label: 'I CHING', repo: 'MrSuperChris/iching' },
+    { label: 'BABEL', repo: 'MrSuperChris/voice-tasker' },
+    { label: 'STUDIO', repo: 'MrSuperChris/automation' },
+];
+
+const AGENT_OPTIONS: { value: IssueAgent; label: string }[] = [
+    { value: 'codex', label: 'CODEX' },
+    { value: 'claude', label: 'CLAUDE' },
+    { value: 'agy', label: 'AGY' },
+    { value: 'backlog', label: 'BACKLOG' },
+];
+
+export const ReviewScreen: React.FC<ReviewScreenProps> = ({
+    text,
+    onTextChange,
+    onDo,
+    onDont,
+    title = 'TRANSCRIPTION',
+    autoFocus = false,
+    defaultGithubRepo = 'MrSuperChris/automation',
+}) => {
     const [dateOption, setDateOption] = useState<DateOption>('Today');
     const [tag, setTag] = useState<string | null>(null);
     const [mode, setMode] = useState<CaptureMode>('TASK');
+    const [githubRepo, setGithubRepo] = useState<string>(defaultGithubRepo || 'MrSuperChris/automation');
+    const [githubAgent, setGithubAgent] = useState<IssueAgent>('codex');
 
     return (
         <div className="flex flex-col h-full w-full p-6 box-border overflow-y-auto">
@@ -67,7 +98,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ text, onTextChange, 
                 ))}
             </div>
 
-            {mode !== 'OBSIDIAN' && (
+            {mode !== 'OBSIDIAN' && mode !== 'GITHUB' && (
                 <>
                     <div className="text-[10px] opacity-50 uppercase tracking-[0.2em] mt-5 mb-2">WHEN</div>
                     <div className="flex border border-[var(--color-phosphor-green)] rounded overflow-hidden">
@@ -108,6 +139,45 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ text, onTextChange, 
                     </div>
                 </>
             )}
+            {mode === 'GITHUB' && (
+                <>
+                    <div className="text-[10px] opacity-50 uppercase tracking-[0.2em] mt-5 mb-2">REPO</div>
+                    <div className="grid grid-cols-3 gap-2">
+                        {QUICK_REPOS.map((r) => (
+                            <button
+                                key={r.repo}
+                                onClick={() => setGithubRepo(r.repo)}
+                                className={`border border-[var(--color-phosphor-green)] rounded py-2.5 px-1 text-[10px] uppercase tracking-wide ${
+                                    githubRepo === r.repo
+                                        ? 'bg-[var(--color-phosphor-green)] text-black font-bold'
+                                        : 'text-[var(--color-phosphor-green)]'
+                                }`}
+                            >
+                                {r.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="text-[10px] opacity-50 uppercase tracking-[0.2em] mt-4 mb-2">AGENT</div>
+                    <div className="flex border border-[var(--color-phosphor-green)] rounded overflow-hidden">
+                        {AGENT_OPTIONS.map((opt, i) => (
+                            <button
+                                key={opt.value}
+                                onClick={() => setGithubAgent(opt.value)}
+                                className={`flex-1 text-center py-2.5 px-1 text-[10px] uppercase tracking-wide whitespace-nowrap ${i > 0 ? 'border-l border-[var(--color-phosphor-green)]' : ''} ${
+                                    githubAgent === opt.value
+                                        ? 'bg-[var(--color-phosphor-green)] text-black font-bold'
+                                        : 'text-[var(--color-phosphor-green)]'
+                                }`}
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="text-[10px] opacity-50 uppercase tracking-[0.2em] mt-3">
+                        OPENS GITHUB ISSUE IN {githubRepo} ({githubAgent === 'backlog' ? 'BACKLOG' : `READY · AGENT:${githubAgent.toUpperCase()}`})
+                    </div>
+                </>
+            )}
             {mode === 'ASK' && (
                 <div className="text-[10px] opacity-50 uppercase tracking-[0.2em] mt-5">
                     TAGGED: THINKING — the triage routine picks it up from there
@@ -127,7 +197,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ text, onTextChange, 
                     DON'T
                 </button>
                 <button
-                    onClick={() => onDo({ dateOption, tag, mode })}
+                    onClick={() => onDo({ dateOption, tag, mode, githubRepo, githubAgent })}
                     disabled={!text.trim()}
                     className="don-panic border-4 border-[var(--color-phosphor-green)] text-[var(--color-phosphor-green)] py-5 text-xl font-bold uppercase transition-all active:bg-[var(--color-phosphor-green)] active:text-black disabled:opacity-30"
                 >

@@ -9,6 +9,7 @@ import { ResultScreen } from './ResultScreen';
 import { AudioRecorder } from '../lib/audioRecorder';
 import { transcribeAudio } from '../lib/groq';
 import { uploadObsidianNote } from '../lib/dropbox';
+import { createGitHubIssue } from '../lib/github';
 import { createTickTickTask } from '../lib/ticktick';
 import { sounds } from '../lib/sounds';
 import { saveRecording, loadRecording, clearRecording } from '../lib/recordingStore';
@@ -22,6 +23,8 @@ interface AppSettings {
     openaiKey: string;
     tickTickToken: string;
     dropboxToken: string;
+    githubToken: string;
+    githubRepo: string;
     defaultDate: string;
     taskType: string;
 }
@@ -30,6 +33,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     openaiKey: '',
     tickTickToken: '',
     dropboxToken: '',
+    githubToken: '',
+    githubRepo: 'MrSuperChris/automation',
     defaultDate: 'Today',
     taskType: 'Inbox'
 };
@@ -57,6 +62,7 @@ export const VoiceTasker: React.FC = () => {
     // An extra line on the failure screen telling the user their text was kept and how
     // to get back to it (set on a submit failure where the draft is preserved).
     const [resultNote, setResultNote] = useState<string | null>(null);
+    const [resultLink, setResultLink] = useState<{ url: string; label: string } | null>(null);
     const [settings, setSettings] = useState<AppSettings>(() => {
         const saved = localStorage.getItem('voice-tasker-settings');
         // Merge over defaults so settings saved before a new field existed
@@ -269,11 +275,26 @@ export const VoiceTasker: React.FC = () => {
         try {
             const title = transpiredText.trim();
             const mode = options?.mode ?? 'TASK';
+            setResultLink(null);
             if (mode === 'OBSIDIAN') {
                 if (!settings.dropboxToken) {
                     throw new Error('Dropbox Token missing in settings');
                 }
                 await uploadObsidianNote(title, settings.dropboxToken);
+            } else if (mode === 'GITHUB') {
+                if (!settings.githubToken) {
+                    throw new Error('GitHub Token missing in settings');
+                }
+                const targetRepo = options?.githubRepo || settings.githubRepo || 'MrSuperChris/automation';
+                const created = await createGitHubIssue({
+                    text: title,
+                    repo: targetRepo,
+                    agent: options?.githubAgent ?? 'codex',
+                }, settings.githubToken);
+                setResultLink({
+                    url: created.html_url,
+                    label: `OPEN ISSUE #${created.number} (${created.repo.split('/')[1]})`,
+                });
             } else {
                 if (!settings.tickTickToken) {
                     throw new Error('TickTick Token missing in settings');
@@ -361,6 +382,7 @@ export const VoiceTasker: React.FC = () => {
                         text={transpiredText}
                         onTextChange={updateDraft}
                         onDo={handleCreateTask}
+                        defaultGithubRepo={settings.githubRepo}
                         onDont={() => {
                             clearDraft();
                             navigateTo('INITIAL');
@@ -373,11 +395,14 @@ export const VoiceTasker: React.FC = () => {
                         success={isSuccess}
                         error={error}
                         note={resultNote}
+                        linkUrl={resultLink?.url}
+                        linkLabel={resultLink?.label}
                         onRetry={retryAvailable ? handleRetryTranscription : undefined}
                         onReset={() => {
                             setError(null);
                             setRetryAvailable(false);
                             setResultNote(null);
+                            setResultLink(null);
                             navigateTo('INITIAL');
                         }}
                     />
@@ -390,6 +415,7 @@ export const VoiceTasker: React.FC = () => {
                         text={transpiredText}
                         onTextChange={updateDraft}
                         onDo={handleCreateTask}
+                        defaultGithubRepo={settings.githubRepo}
                         onDont={() => {
                             clearDraft();
                             navigateTo('INITIAL');
@@ -428,6 +454,26 @@ export const VoiceTasker: React.FC = () => {
                                     value={settings.dropboxToken}
                                     onChange={(e) => setSettings({ ...settings, dropboxToken: e.target.value })}
                                     placeholder="sl.u..."
+                                    className="w-full bg-black border border-[var(--color-phosphor-green)] p-2 text-green-500 font-mono focus:outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs uppercase mb-1">GitHub Token (Build mode — Issues write PAT)</label>
+                                <input
+                                    type="password"
+                                    value={settings.githubToken}
+                                    onChange={(e) => setSettings({ ...settings, githubToken: e.target.value })}
+                                    placeholder="github_pat_..."
+                                    className="w-full bg-black border border-[var(--color-phosphor-green)] p-2 text-green-500 font-mono focus:outline-none"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs uppercase mb-1">Default GitHub Repo (owner/repo)</label>
+                                <input
+                                    type="text"
+                                    value={settings.githubRepo}
+                                    onChange={(e) => setSettings({ ...settings, githubRepo: e.target.value })}
+                                    placeholder="MrSuperChris/automation"
                                     className="w-full bg-black border border-[var(--color-phosphor-green)] p-2 text-green-500 font-mono focus:outline-none"
                                 />
                             </div>
