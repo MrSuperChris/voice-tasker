@@ -11,9 +11,12 @@ interface ResultScreenProps {
     onRetry?: () => void;
     // When present, an extra reassurance line (e.g. "your text is saved").
     note?: string | null;
+    // When present, a clickable link (e.g. the newly created GitHub issue).
+    linkUrl?: string | null;
+    linkLabel?: string | null;
 }
 
-export const ResultScreen: React.FC<ResultScreenProps> = ({ success, error, onReset, onRetry, note }) => {
+export const ResultScreen: React.FC<ResultScreenProps> = ({ success, error, onReset, onRetry, note, linkUrl, linkLabel }) => {
     useEffect(() => {
         if (success) {
             confetti({
@@ -57,6 +60,18 @@ export const ResultScreen: React.FC<ResultScreenProps> = ({ success, error, onRe
                 <p className="glow-text text-xs text-[var(--color-phosphor-orange)] opacity-80 uppercase tracking-widest mt-4 max-w-xs">
                     {note}
                 </p>
+            )}
+
+            {linkUrl && (
+                <a
+                    href={linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-6 border-2 border-[var(--color-phosphor-green)] text-[var(--color-phosphor-green)] py-3 px-6 text-xs font-bold uppercase tracking-widest hover:bg-[var(--color-phosphor-green)] hover:text-black"
+                >
+                    {linkLabel || 'OPEN LINK'}
+                </a>
             )}
 
             {onRetry && (
