@@ -39,6 +39,7 @@ const MODE_OPTIONS: { value: CaptureMode; label: string }[] = [
 
 const QUICK_REPOS: { label: string; repo: string }[] = [
     { label: 'FAMILY-TILES', repo: 'MrSuperChris/family-tiles' },
+    { label: 'POSTCARDS', repo: 'MrSuperChris/family-postcards' },
     { label: 'MEANWHILE', repo: 'MrSuperChris/gearbox' },
     { label: 'BRIDGE', repo: 'MrSuperChris/bridge' },
     { label: 'I CHING', repo: 'MrSuperChris/iching' },
